@@ -329,6 +329,14 @@
                 "en": "Description"
               },
               "value": ""
+            },
+            {
+              "id": "raw_info",
+              "type": "label",
+              "label": {
+                "en": "Raw Info"
+              },
+              "value": ""
             }
           ]
         },

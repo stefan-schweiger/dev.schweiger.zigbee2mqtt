@@ -17,7 +17,7 @@ export const deviceClasses: Record<DeviceClass, ClassConfig> = {
       contact: ['contact', 'window', 'door'],
       temperature: ['humidity', 'temperature'],
       vibration: ['vibration', 'pressure'],
-      motion: ['motion', 'pir'],
+      motion: ['motion', 'pir', 'presence'],
     },
   },
   socket: { keywords: ['plug', 'socket'] },

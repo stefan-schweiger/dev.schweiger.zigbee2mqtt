@@ -3,8 +3,20 @@ import { numberUtils } from './utils';
 
 const { mapValueRange } = numberUtils;
 
-export type CapabilityGetValueMapper = (v: Record<string, any>, opts: Record<string, any> & { property: string }) => any;
-export type CapabilitySetValueMapper = (v: any, opts: Record<string, any> & { property: string }) => any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type CapabilityGetValueMapper = (v: Record<string, any>, opts: CapabilityOptions) => any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type CapabilitySetValueMapper = (v: any, opts: CapabilityOptions) => any;
+
+type CapabilityOptions = {
+  property: string;
+  min?: number;
+  max?: number;
+  duration?: number;
+  color_mode?: string;
+  hue?: number;
+  saturation?: number;
+};
 
 type CapabilityMapValue = [string, CapabilityGetValueMapper, CapabilitySetValueMapper] | [string, CapabilityGetValueMapper];
 type CapabilityMap = Record<string, CapabilityMapValue>;
@@ -17,7 +29,7 @@ const measure = (capability: `measure_${string}`): [string, CapabilityGetValueMa
 const meter = (capability: `meter_${string}`): [string, CapabilityGetValueMapper] => [capability, (v, opts) => Number(v[opts.property])];
 const alarm = (capability: `alarm_${string}`, invert?: boolean): [string, CapabilityGetValueMapper] => [
   capability,
-  (v, opts) => (invert ? !v[opts?.property] : v[opts?.property]),
+  (v, opts) => (invert ? !v[opts?.property] : !!v[opts?.property]),
 ];
 
 export const capabilities: CapabilityMap = {
@@ -43,6 +55,11 @@ export const capabilities: CapabilityMap = {
     (v, opts) => (opts.color_mode !== 'color_temp' ? mapValueRange(opts.min, opts.max, 0, 1, v[opts.property]) : null),
     (v: number, opts) => withTransition({ color_temp: mapValueRange(0, 1, opts.min, opts.max, v) }, opts?.duration),
   ],
+  'light#color': [
+    'light_temperature',
+    (v, opts) => (opts.color_mode !== 'color_temp' ? mapValueRange(opts.min, opts.max, 0, 1, v[opts.property]) : null),
+    (v: number, opts) => withTransition({ color_temp: mapValueRange(0, 1, opts.min, opts.max, v) }, opts?.duration),
+  ],
   'light#color_mode': [
     'light_mode',
     (v) => (v.color_mode === 'color_temp' ? 'temperature' : 'color'),
@@ -51,32 +68,33 @@ export const capabilities: CapabilityMap = {
         ? { color_temp: 250 }
         : {
             color: {
-              hue: opts.hue * 360,
-              saturation: opts.saturation * 100,
-              ...new ColorHSV(opts.hue, opts.saturation, 1).toXY().toObject(),
+              hue: (opts.hue ?? 0) * 360,
+              saturation: (opts.saturation ?? 0) * 100,
+              ...new ColorHSV(opts.hue ?? 0, opts.saturation ?? 0, 1).toXY().toObject(),
             },
           },
   ],
 
   'light#color.hue': [
     'light_hue',
-    (v) => ({ xy: new ColorXY(v['color.x'], v['color.y']).toHSV().hue, hs: v['color.hue'] / 360 }[v.color_mode as string]),
-    (v: number, opts) => ({ color: { hue: v * 360, saturation: opts.saturation * 100 } }),
+    (v) => ({ xy: new ColorXY(v['color.x'], v['color.y']).toHSV().hue, hs: v['color.hue'] / 360 })[v.color_mode as string],
+    // (v: number, opts) => ({ color: { hue: v * 360, saturation: opts.saturation * 100 } }),
   ],
   'light#color.saturation': [
     'light_saturation',
-    (v) => ({ xy: new ColorXY(v['color.x'], v['color.y']).toHSV().hue, hs: v['color.saturation'] / 100 }[v.color_mode as string]),
-    (v: number, opts) => ({ color: { hue: opts.hue * 360, saturation: v * 100 } }),
+    (v) => ({ xy: new ColorXY(v['color.x'], v['color.y']).toHSV().saturation, hs: v['color.saturation'] / 100 })[v.color_mode as string],
+    // (v: number, opts) => ({ color: { hue: opts.hue * 360, saturation: v * 100 } }),
   ],
+  // In xy mode, color.x maps to light_hue and color.y maps to light_saturation via HSV conversion.
   'light#color.x': [
     'light_hue',
-    (v) => ({ xy: new ColorXY(v['color.x'], v['color.y']).toHSV().hue, hs: v['color.hue'] / 360 }[v.color_mode as string]),
-    (v: number, opts) => ({ color: new ColorHSV(v, opts.saturation).toXY().toObject() }),
+    (v) => ({ xy: new ColorXY(v['color.x'], v['color.y']).toHSV().hue, hs: v['color.hue'] / 360 })[v.color_mode as string],
+    // (v: number, opts) => ({ color: new ColorHSV(v, opts.saturation).toXY().toObject() }),
   ],
   'light#color.y': [
     'light_saturation',
-    (v) => ({ xy: new ColorXY(v['color.x'], v['color.y']).toHSV().hue, hs: v['color.saturation'] / 100 }[v.color_mode as string]),
-    (v: number, opts) => ({ color: new ColorHSV(opts.hue, v).toXY().toObject() }),
+    (v) => ({ xy: new ColorXY(v['color.x'], v['color.y']).toHSV().saturation, hs: v['color.saturation'] / 100 })[v.color_mode as string],
+    // (v: number, opts) => ({ color: new ColorHSV(opts.hue, v).toXY().toObject() }),
   ],
 
   'switch#state': [
@@ -95,7 +113,7 @@ export const capabilities: CapabilityMap = {
     'windowcoverings_state',
     // "state" will remain open until fully closed but is used for controlling movement
     // so we must map the shown state to "moving"
-    (v, opts) => ({ UP: 'up', STOP: 'idle', DOWN: 'down' }[(v['moving'] ?? v[opts.property]) as string]),
+    (v, opts) => ({ UP: 'up', STOP: 'idle', DOWN: 'down' })[(v['moving'] ?? v[opts.property]) as string],
     (v: string, opts) => ({ [opts.property]: { up: 'OPEN', idle: 'STOP', down: 'CLOSE' }[v] }),
   ],
   'cover#position': ['windowcoverings_set', (v, opts) => v[opts.property] / 100, (v: number, opts) => ({ [opts.property]: v * 100 })],
@@ -112,7 +130,7 @@ export const capabilities: CapabilityMap = {
   local_temperature: measure('measure_temperature.local'),
   device_temperature: measure('measure_temperature.device'),
   humidity: measure('measure_humidity'),
-  soil_moisture: measure('measure_humidity.soil'),
+  soil_moisture: measure('measure_moisture'),
   pressure: measure('measure_pressure'),
 
   // air
@@ -142,9 +160,12 @@ export const capabilities: CapabilityMap = {
 
   // Homey currently does not expose subcapabilities for alarms in the zone activity
   // since there currently is only one zigbee2mqtt device with overlap, expose all of them to alarm_motion
-  occupancy: alarm('alarm_motion'),
-  presence: alarm('alarm_motion'),
-  vibration: alarm('alarm_motion'),
+  presence: alarm('alarm_presence'),
+  occupancy: alarm('alarm_occupancy'),
+  movement: ['alarm_motion', (v, opts) => v[opts.property] === 'movement'],
+  vibration: alarm('alarm_vibration'),
+
+  target_distance: measure('measure_distance'),
 
   tamper: alarm('alarm_tamper'),
   carbon_monoxide: alarm('alarm_co'),

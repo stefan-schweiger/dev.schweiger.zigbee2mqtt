@@ -33,6 +33,32 @@ type Feature = {
   values?: string[];
 };
 
+type RawFeature = {
+  property?: string;
+  type?: string;
+  features?: RawFeature[];
+  lookup_property?: string;
+  parent?: RawFeature;
+  [key: string]: unknown;
+};
+
+type RawDevice = {
+  ieee_address: string;
+  friendly_name: string;
+  type: string;
+  power_source: string;
+  model_id?: string;
+  manufacturer?: string;
+  endpoints: Record<string, unknown>;
+  definition?: {
+    description?: string;
+    vendor?: string;
+    model?: string;
+    exposes?: RawFeature[];
+    options?: { property: string }[];
+  };
+};
+
 export type DeviceInfo = {
   name: string;
   icon: string;
@@ -51,6 +77,7 @@ export type DeviceInfo = {
     model: string;
     description: string;
     device_class: DeviceClass;
+    raw_info?: string;
   };
 };
 
@@ -99,7 +126,8 @@ const findDeviceSubClass = (deviceClass: keyof typeof deviceClasses, description
  * Build up lookup property in the format "type#composite_property.property".
  * for example "illuminance", "light#brightness" or "light#color.hue"
  */
-const getLookupProp = (parent: any, property: string = ''): string => {
+const getLookupProp = (parent: RawFeature | undefined, property: string = ''): string => {
+  // eslint-disable-next-line prefer-const
   let [_, baseProperty] = /^(state|brightness|color_temp|color_mode|color)_/.exec(property) ?? [null, property];
 
   if (parent?.property) {
@@ -114,14 +142,14 @@ const getLookupProp = (parent: any, property: string = ''): string => {
 /**
  * Flatten the nested type/composite features to a list of features with a lookup property and a property name.
  */
-const flattenFeatures = (features: any[], parent?: any): any[] => {
-  return features.reduce((acc, x) => {
+const flattenFeatures = (features: RawFeature[], parent?: RawFeature): RawFeature[] => {
+  return features.reduce<RawFeature[]>((acc, x) => {
     if (parent) {
       x.parent = parent;
     }
 
     x.lookup_property = getLookupProp(parent, x.property);
-    x.property = x.lookup_property.split('#').at(-1);
+    x.property = x.lookup_property?.split('#').at(-1);
     if (x.features) {
       acc = acc.concat(flattenFeatures(x.features, x));
       delete x.features;
@@ -136,13 +164,13 @@ const flattenFeatures = (features: any[], parent?: any): any[] => {
 /**
  * Map the Zigbee2MQTT device to typed DeviceInfo record
  */
-export const mapBridgeDevice = (device: any): DeviceInfo => {
+export const mapBridgeDevice = (device: RawDevice): DeviceInfo => {
   const description = device.definition?.description || device.model_id || '';
   const deviceClass = findDeviceClass(description);
   const icon = findDeviceSubClass(deviceClass, description);
 
   // flatten the structure of exposes to an array
-  const exposes: Feature[] = flattenFeatures(device.definition?.exposes);
+  const exposes: Feature[] = flattenFeatures(device.definition?.exposes ?? []) as Feature[];
 
   // color_mode is not exposed for whatever reason, but it will be supplied if light.color
   if (exposes.some((e) => e.lookup_property.startsWith('light#color.'))) {
@@ -164,16 +192,17 @@ export const mapBridgeDevice = (device: any): DeviceInfo => {
       power: device.power_source,
       type: device.type,
       exposes,
-      options: device.definition?.options,
+      options: device.definition?.options ?? [],
       endpoints: device.endpoints,
     },
     settings: {
       ieee_address: device.ieee_address,
       friendly_name: device.friendly_name,
       description,
-      vendor: device.definition?.vendor || device.manufacturer,
-      model: device.definition?.model || device.model_id,
+      vendor: device.definition?.vendor || device.manufacturer || '',
+      model: device.definition?.model || device.model_id || '',
       device_class: deviceClass,
+      raw_info: JSON.stringify(device, null, 2),
     },
   };
 };

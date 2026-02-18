@@ -1,7 +1,8 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 export const unflatten = (data: any) => {
   'use strict';
   if (Object(data) !== data || Array.isArray(data)) return data;
-  const regex = /\.?([^.\[\]]+)|\[(\d+)\]/g;
+  const regex = /\.?([^.[\]]+)|\[(\d+)\]/g;
   const result: any = {};
 
   for (const p in data) {

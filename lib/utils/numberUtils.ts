@@ -3,11 +3,11 @@
  * @returns Value mapped from original range to new range.
  */
 export const mapValueRange = (
-  originalRangeStart: number,
-  originalRangeEnd: number,
-  newRangeStart: number,
-  newRangeEnd: number,
-  value: number,
+  originalRangeStart: number | undefined,
+  originalRangeEnd: number | undefined,
+  newRangeStart: number | undefined,
+  newRangeEnd: number | undefined,
+  value: number | undefined,
 ) => {
   if (typeof originalRangeStart !== 'number') throw new TypeError('expected_original_range_start_number');
   if (typeof originalRangeEnd !== 'number') throw new TypeError('expected_original_range_end_number');

@@ -2,6 +2,8 @@
 
 import { stringUtils } from '../../lib/utils';
 import { DeviceClass, findCapabilities, Zigbee2MqttDevice } from '../../lib';
+import { ColorHSV } from '../../lib/color';
+import { ActionDeviceTrigger, OnOffEndpointDeviceTrigger } from '../../lib/flow';
 
 class Device extends Zigbee2MqttDevice {
   /** onInit is called when the device is initialized. */
@@ -24,7 +26,7 @@ class Device extends Zigbee2MqttDevice {
   }
 
   private async initializeDevice() {
-    const deviceInfo = this.app.getDevice(this.deviceId);
+    const deviceInfo = this.app.getBridgeDevice(this.deviceId);
 
     if (!deviceInfo) {
       throw new Error(`Device ${this.deviceId} not found`);
@@ -32,15 +34,16 @@ class Device extends Zigbee2MqttDevice {
 
     const {
       // don't re-apply device_class from bridge device info because the user might have changed it
-      settings: { device_class, ...settings },
+      settings: { device_class: defaultDeviceClass, ...settings },
       store,
     } = deviceInfo;
 
     // re-apply settings and store in case something has changed
-    this.setSettings({ ...settings });
+    await this.setSettings({ ...settings });
     await this.setStore({ ...store });
 
-    await this.applyCapabilities(this.getSetting('device_class') ?? 'other');
+    // use existing setting if set, otherwise fall back to the default from device mapping
+    await this.applyCapabilities(this.getSetting('device_class') ?? defaultDeviceClass ?? 'other');
   }
 
   private async applyCapabilities(deviceClass: DeviceClass) {
@@ -52,6 +55,7 @@ class Device extends Zigbee2MqttDevice {
     // register capabilities
     for (const cap of capabilities) {
       await this.addCapability(cap.capability);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const options: Record<string, any> = {};
 
       if (cap.subCapability) {
@@ -83,13 +87,48 @@ class Device extends Zigbee2MqttDevice {
           property: cap.property,
         };
 
-        cap.set && (await this.app.setDeviceProperties(this.deviceId, cap.set(v, options)));
+        if (cap.set) {
+          await this.app.setDeviceProperties(this.deviceId, cap.set(v, options));
+        }
       });
+    }
+
+    if (capabilities.map((c) => c.capability).includes('light_hue')) {
+      this.registerMultipleCapabilityListener(
+        ['light_hue', 'light_saturation', 'light_mode'],
+        async (v, _opts) => {
+          const hueCap = capabilities.find((c) => c.capability === 'light_hue');
+          const saturationCap = capabilities.find((c) => c.capability === 'light_saturation');
+
+          if (v['light_mode'] === 'temperature') {
+            return;
+          }
+
+          const hue = v['light_hue'] ?? this.getCapabilityValue('light_hue');
+          const saturation = v['light_saturation'] ?? this.getCapabilityValue('light_saturation');
+          const dim = this.getCapabilityValue('dim');
+
+          const payload = {
+            color:
+              hueCap?.property === 'color.x' || saturationCap?.property === 'color.y'
+                ? new ColorHSV(hue, saturation, dim).toRGB().toObject()
+                : {
+                    hue: hue * 360,
+                    saturation: saturation * 100,
+                  },
+          };
+
+          await this.app.setDeviceProperties(this.deviceId, payload);
+        },
+        500,
+      );
     }
 
     // remove capabilities which aren't used anymore
     for (const cap of this.getCapabilities()) {
-      !capabilities.some((c) => c.capability === cap) && cap !== 'button.repair' && (await this.removeCapability(cap));
+      if (!capabilities.some((c) => c.capability === cap) && cap !== 'button.repair') {
+        await this.removeCapability(cap);
+      }
     }
 
     // listen for new device messages from mqtt
@@ -106,18 +145,24 @@ class Device extends Zigbee2MqttDevice {
           const options = { min: cap.min, max: cap.max, property };
           // trigger capabilities are only placeholder capabilities to trigger flows
           if (cap?.capability.startsWith('trigger')) {
-            this.driver.getTriggerCard(cap.capability.split('_')[1])?.trigger(this, undefined, { value: cap.get(payload, options) });
+            this.app.registry.findDeviceTrigger(ActionDeviceTrigger)?.trigger(this, { value: cap.get(payload, options) });
           } else if (cap) {
             const capValue = cap.get(payload, options);
-            capValue != null && this.setCapabilityValue(cap.capability, capValue);
+            if (capValue != null) {
+              this.setCapabilityValue(cap.capability, capValue);
+            }
 
             // trigger card for onoff sub capabilities
             if (cap.capability.startsWith('onoff.')) {
-              this.driver.getTriggerCard('onoff.endpoint')?.trigger(this, undefined, { endpoint: cap.subCapability, value: capValue });
+              this.app.registry
+                .findDeviceTrigger(OnOffEndpointDeviceTrigger)
+                ?.trigger(this, { endpoint: cap.subCapability ?? '', value: capValue });
             }
             // TODO: implement dim trigger with token
             // else if (cap.capability.startsWith('dim.')) {
-            //   this.driver.getTriggerCard('dim.endpoint')?.trigger(this, undefined, { endpoint: cap.subCapability, value: capValue });
+            //   this.app.registry
+            //     .findDeviceTrigger(DimEndpointDeviceTrigger)
+            //     ?.trigger(this, { endpoint: cap.subCapability, value: capValue });
             // }
           }
         }
@@ -130,7 +175,9 @@ class Device extends Zigbee2MqttDevice {
     if (value === 'online') {
       // set device back to available if it was unavailable because the device was offline
       const availability = this.getAvailability();
-      !availability.state && availability.reason === 'device-offline' && this.setAvailable();
+      if (!availability.state && availability.reason === 'device-offline') {
+        this.setAvailable();
+      }
     } else if (value === 'offline') {
       switch (this.getSetting('availability-handling')) {
         case 'ignore':
@@ -138,7 +185,9 @@ class Device extends Zigbee2MqttDevice {
           break;
         case 'power-off':
           this.log('Device offline: Power Off');
-          this.hasCapability('onoff') && this.setCapabilityValue('onoff', false);
+          if (this.hasCapability('onoff')) {
+            this.setCapabilityValue('onoff', false);
+          }
           break;
         default:
           this.log('Device offline: Set Unavailable');
@@ -148,6 +197,7 @@ class Device extends Zigbee2MqttDevice {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async onSettings({ newSettings, changedKeys }: { newSettings: any; changedKeys: string[] }): Promise<string | void> {
     if (changedKeys.includes('device_class')) {
       await this.applyCapabilities(newSettings.device_class);
