@@ -825,6 +825,173 @@
           ]
         }
       ]
+    },
+    {
+      "name": {
+        "en": "Group"
+      },
+      "class": "light",
+      "capabilities": [
+        "button.repair"
+      ],
+      "capabilitiesOptions": {
+        "button.repair": {
+          "maintenanceAction": true,
+          "title": {
+            "en": "Try to Repair"
+          },
+          "desc": {
+            "en": "If the group is not responding, repairing may resolve the issue"
+          }
+        }
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "images": {
+        "small": "/drivers/group/assets/images/small.png",
+        "large": "/drivers/group/assets/images/large.png",
+        "xlarge": "/drivers/group/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "list_my_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_my_devices"
+          }
+        },
+        {
+          "id": "add_my_devices",
+          "template": "add_devices"
+        }
+      ],
+      "id": "group",
+      "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "Group Information"
+          },
+          "children": [
+            {
+              "id": "friendly_name",
+              "type": "label",
+              "label": {
+                "en": "Friendly Name"
+              },
+              "value": ""
+            },
+            {
+              "id": "group_id",
+              "type": "label",
+              "label": {
+                "en": "Group ID"
+              },
+              "value": ""
+            },
+            {
+              "id": "members",
+              "type": "label",
+              "label": {
+                "en": "Members"
+              },
+              "value": ""
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Group Settings"
+          },
+          "children": [
+            {
+              "id": "device_class",
+              "type": "dropdown",
+              "value": "light",
+              "label": {
+                "en": "Device Class"
+              },
+              "hint": {
+                "en": "This setting will effect the behavior in Homey flows."
+              },
+              "values": [
+                {
+                  "id": "light",
+                  "label": {
+                    "en": "Light"
+                  }
+                },
+                {
+                  "id": "other",
+                  "label": {
+                    "en": "Other"
+                  }
+                },
+                {
+                  "id": "socket",
+                  "label": {
+                    "en": "Wall Plug"
+                  }
+                },
+                {
+                  "id": "fan",
+                  "label": {
+                    "en": "Fan"
+                  }
+                },
+                {
+                  "id": "heater",
+                  "label": {
+                    "en": "Heater"
+                  }
+                },
+                {
+                  "id": "windowcoverings",
+                  "label": {
+                    "en": "Window Coverings"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "availability-handling",
+              "type": "dropdown",
+              "label": {
+                "en": "Availability Handling"
+              },
+              "hint": {
+                "en": "You need to have \"Availability\" enabled in your Zigbee2MQTT bridge for this to have an effect.\n\n\"Ignore\" will not update the Homey device state if it becomes unavailable.\n\n\"Power Off\" will try to change the Homey device state to off if it becomes unavailable and otherwise ignore it."
+              },
+              "value": "default",
+              "values": [
+                {
+                  "id": "default",
+                  "label": {
+                    "en": "Default"
+                  }
+                },
+                {
+                  "id": "ignore",
+                  "label": {
+                    "en": "Ignore"
+                  }
+                },
+                {
+                  "id": "power-off",
+                  "label": {
+                    "en": "Power Off"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "capabilities": {

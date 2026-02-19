@@ -5,7 +5,7 @@ import { DeviceClass, deviceClasses } from './deviceClassesMap';
 
 export { DeviceClass } from './deviceClassesMap';
 
-type Capability = {
+export type Capability = {
   capability: string;
   subCapability?: string;
   property: string;
@@ -159,6 +159,53 @@ const flattenFeatures = (features: RawFeature[], parent?: RawFeature): RawFeatur
     }
     return acc;
   }, []);
+};
+
+type RawGroup = {
+  id: number;
+  friendly_name: string;
+  scenes: { id: number; name: string }[];
+  members: { ieee_address: string; endpoint: number }[];
+};
+
+export type GroupInfo = {
+  name: string;
+  icon: string;
+  data: { id: string };
+  store: {
+    group_id: number;
+    members: { ieee_address: string; endpoint: number }[];
+    scenes: { id: number; name: string }[];
+    exposes: Feature[];
+    options: { property: string }[];
+  };
+  settings: {
+    friendly_name: string;
+    group_id: string;
+    members: string;
+    device_class: DeviceClass;
+  };
+};
+
+export const mapBridgeGroup = (group: RawGroup): GroupInfo => {
+  return {
+    name: group.friendly_name,
+    icon: 'group.svg',
+    data: { id: String(group.id) },
+    store: {
+      group_id: group.id,
+      members: group.members,
+      scenes: group.scenes,
+      exposes: [],
+      options: [],
+    },
+    settings: {
+      friendly_name: group.friendly_name,
+      group_id: String(group.id),
+      members: group.members.map((m) => m.ieee_address).join(', '),
+      device_class: 'light',
+    },
+  };
 };
 
 /**

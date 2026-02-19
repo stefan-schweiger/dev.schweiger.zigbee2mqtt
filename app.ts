@@ -1,7 +1,7 @@
 'use strict';
 
 import mqtt, { MqttClient } from 'mqtt';
-import { Access, DeviceInfo, Zigbee2MqttApp, mapBridgeDevice } from './lib';
+import { Access, DeviceInfo, GroupInfo, Zigbee2MqttApp, mapBridgeDevice, mapBridgeGroup } from './lib';
 import { objectUtils } from './lib/utils';
 import {
   BridgeStateTrigger,
@@ -26,6 +26,7 @@ class App extends Zigbee2MqttApp {
   private baseTopic = DEFAULT_TOPIC;
 
   private bridgeDevices: DeviceInfo[] = [];
+  private bridgeGroups: GroupInfo[] = [];
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private getAppSetting = (key: string): any => this.homey.settings.get(key);
@@ -74,6 +75,7 @@ class App extends Zigbee2MqttApp {
       this.mqttClient
         .setMaxListeners(MAX_LISTENERS)
         .subscribe(`${this.baseTopic}/bridge/devices`)
+        .subscribe(`${this.baseTopic}/bridge/groups`)
         .subscribe(`${this.baseTopic}/bridge/state`)
         .on('message', (topic, payload) => this.handleMessage(topic, JSON.parse(payload.toString())));
     } catch {
@@ -95,6 +97,11 @@ class App extends Zigbee2MqttApp {
 
         this.homey.app.emit('devices-changed');
         this.log(`${this.bridgeDevices.length} devices loaded.`);
+        break;
+      case `${this.baseTopic}/bridge/groups`:
+        this.bridgeGroups = payload.map(mapBridgeGroup);
+        this.homey.app.emit('groups-changed');
+        this.log(`${this.bridgeGroups.length} groups loaded.`);
         break;
       case `${this.baseTopic}/bridge/state`:
         this.homey.app.emit('bridge-state-changed', payload.state);
@@ -161,6 +168,17 @@ class App extends Zigbee2MqttApp {
   getBridgeDevices(): DeviceInfo[] {
     return this.bridgeDevices;
   }
+
+  /** Get a single group by numeric id or friendly_name */
+  getBridgeGroup(groupId: string): GroupInfo | undefined {
+    return this.bridgeGroups.find((g) => g.data.id === groupId || g.settings.friendly_name === groupId);
+  }
+
+  /** Get all available groups */
+  getBridgeGroups(): GroupInfo[] {
+    return this.bridgeGroups;
+  }
+
 }
 
 module.exports = App;
