@@ -8,7 +8,7 @@ class Device extends Zigbee2MqttDevice {
   async onInit() {
     await this.setUnavailable('initializing', 'Initializing');
 
-    if (this.app.getBridgeDevice(this.deviceId)) {
+    if (this.app.getBridgeDevice(this.getData().id)) {
       try {
         this.registerCapabilityListener('button.repair', async () => {
           await this.initializeDevice();
@@ -42,10 +42,10 @@ class Device extends Zigbee2MqttDevice {
   }
 
   private async initializeDevice() {
-    const deviceInfo = this.app.getBridgeDevice(this.deviceId);
+    const deviceInfo = this.app.getBridgeDevice(this.getData().id);
 
     if (!deviceInfo) {
-      throw new Error(`Device ${this.deviceId} not found`);
+      throw new Error(`Device ${this.getData().id} not found`);
     }
 
     const {
@@ -57,6 +57,11 @@ class Device extends Zigbee2MqttDevice {
     await this.setStore({ ...store });
 
     await this.applyCapabilities(this.getSetting('device_class') ?? defaultDeviceClass ?? 'other', store.exposes, store.options);
+  }
+
+  async onBridgeRenamed(oldName: string) {
+    await super.onBridgeRenamed(oldName);
+    await this.initializeDevice();
   }
 
   // ── Hook overrides ──

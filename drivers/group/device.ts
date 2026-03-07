@@ -8,7 +8,7 @@ class Group extends Zigbee2MqttGroup {
   async onInit() {
     await this.setUnavailable('initializing', 'Initializing');
 
-    if (this.app.getBridgeGroup(this.deviceId)) {
+    if (this.app.getBridgeGroup(this.getData().id)) {
       try {
         await this.initializeGroup();
         await this.setAvailable();
@@ -37,10 +37,10 @@ class Group extends Zigbee2MqttGroup {
   }
 
   private async initializeGroup() {
-    const groupInfo = this.app.getBridgeGroup(this.deviceId);
+    const groupInfo = this.app.getBridgeGroup(this.getData().id);
 
     if (!groupInfo) {
-      throw new Error(`Group ${this.deviceId} not found`);
+      throw new Error(`Group ${this.getData().id} not found`);
     }
 
     const {
@@ -76,6 +76,11 @@ class Group extends Zigbee2MqttGroup {
 
     // Deduplicate by lookup_property, keeping first occurrence
     return [...new Map(allExposes.map((e) => [e.lookup_property, e])).values()];
+  }
+
+  async onBridgeRenamed(oldName: string) {
+    await super.onBridgeRenamed(oldName);
+    await this.initializeGroup();
   }
 
   // ── Hook overrides ──

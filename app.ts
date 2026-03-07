@@ -27,6 +27,8 @@ class App extends Zigbee2MqttApp {
 
   private bridgeDevices: DeviceInfo[] = [];
   private bridgeGroups: GroupInfo[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private deviceListeners = new Map<string, { handler: (topic: string, payload: any) => void; topics: string[] }>();
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private getAppSetting = (key: string): any => this.homey.settings.get(key);
@@ -77,7 +79,11 @@ class App extends Zigbee2MqttApp {
         .subscribe(`${this.baseTopic}/bridge/devices`)
         .subscribe(`${this.baseTopic}/bridge/groups`)
         .subscribe(`${this.baseTopic}/bridge/state`)
-        .on('message', (topic, payload) => this.handleMessage(topic, JSON.parse(payload.toString())));
+        .on('message', (topic, payload) => {
+          const raw = payload.toString();
+          if (!raw) return;
+          this.handleMessage(topic, JSON.parse(raw));
+        });
     } catch {
       this.mqttClient = undefined;
       throw new Error(`Not able to connect to ${server}`);
@@ -117,24 +123,36 @@ class App extends Zigbee2MqttApp {
       throw new Error('Not connected to MQTT server');
     }
 
-    const deviceTopic = `${this.baseTopic}/${id}`;
+    // Clean up existing listener for this id if present
+    await this.removeDeviceListener(id);
 
-    this.mqttClient.on('message', (topic, payload) => {
+    const deviceTopic = `${this.baseTopic}/${id}`;
+    const topics = [deviceTopic, `${deviceTopic}/availability`];
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const handler = (topic: string, payload: any) => {
+      const raw = payload.toString();
+      if (!raw) return; // Z2M publishes empty payloads to clear retained messages on rename
+
       switch (topic) {
         case deviceTopic:
-          callback(objectUtils.flatten(JSON.parse(payload.toString())));
+          callback(objectUtils.flatten(JSON.parse(raw)));
           break;
         case `${deviceTopic}/availability`: {
-          const availability = JSON.parse(payload.toString());
+          const availability = JSON.parse(raw);
           this.log(`${deviceTopic}/availability`, { availability: availability.state });
           callback({ availability: availability.state });
           break;
         }
       }
-    });
+    };
 
-    await this.mqttClient.subscribeAsync(deviceTopic);
-    await this.mqttClient.subscribeAsync(`${deviceTopic}/availability`);
+    this.deviceListeners.set(id, { handler, topics });
+    this.mqttClient.on('message', handler);
+
+    for (const t of topics) {
+      await this.mqttClient.subscribeAsync(t);
+    }
 
     // try to get the current device state immediately
     // but we should only consider properties which are actually getable
@@ -146,6 +164,23 @@ class App extends Zigbee2MqttApp {
       await this.mqttClient.publishAsync(`${deviceTopic}/get`, JSON.stringify(objectUtils.unflatten(getable)));
     }
     this.log(`Subscribed to ${deviceTopic}`);
+  }
+
+  /** Removes a previously registered device listener and unsubscribes from its MQTT topics */
+  async removeDeviceListener(id: string): Promise<void> {
+    const entry = this.deviceListeners.get(id);
+    if (!entry || !this.mqttClient) return;
+
+    this.mqttClient.removeListener('message', entry.handler);
+
+    if (!this.mqttClient.disconnected) {
+      for (const t of entry.topics) {
+        await this.mqttClient.unsubscribeAsync(t);
+      }
+    }
+
+    this.deviceListeners.delete(id);
+    this.log(`Unsubscribed from ${this.baseTopic}/${id}`);
   }
 
   /** Publish the properties for a certain device to Zigbee2MQTT. */

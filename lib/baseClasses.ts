@@ -14,6 +14,7 @@ export abstract class Zigbee2MqttApp extends App<Zigbee2MqttApp> {
   abstract getBridgeGroups(): GroupInfo[];
   abstract setDeviceListener(id: string, callback: (payload: Record<string, any>) => void): Promise<void>;
   abstract setDeviceProperties(id: string, properties: Record<string, any>): Promise<void>;
+  abstract removeDeviceListener(id: string): Promise<void>;
 }
 
 export abstract class Zigbee2MqttDeviceDriver extends Driver<Zigbee2MqttApp> {}
@@ -68,6 +69,11 @@ export abstract class Zigbee2MqttBaseDevice<
   async setUnavailable(reason: UnavailabilityReason, message?: string | null | undefined): Promise<void> {
     await super.setUnavailable(message);
     this.#unavailabilityReason = reason;
+  }
+
+  async onBridgeRenamed(oldName: string): Promise<void> {
+    this.log(`Renamed from "${oldName}", re-initializing MQTT listener`);
+    await this.app.removeDeviceListener(oldName);
   }
 
   protected onMqttAvailability(_value: string): void {}

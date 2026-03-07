@@ -18,10 +18,17 @@ class GroupDriver extends Zigbee2MqttGroupDriver {
     this.homey.app.on('groups-changed', () => {
       for (const device of this.getDevices() as Zigbee2MqttGroup[]) {
         const groupId = device.getData().id;
-        if (this.app.getBridgeGroup(groupId)) {
+        const bridgeGroup = this.app.getBridgeGroup(groupId);
+        if (bridgeGroup) {
           const availability = device.getAvailability();
           if (!availability.state && availability.reason === 'group-not-found') {
             device.setAvailable();
+          }
+
+          // Detect rename
+          const storedName = device.getSetting('friendly_name');
+          if (storedName && storedName !== bridgeGroup.settings.friendly_name) {
+            device.onBridgeRenamed(storedName).catch((e: unknown) => device.error('Rename handling failed', e));
           }
         } else {
           device.setUnavailable('group-not-found', 'Group removed');

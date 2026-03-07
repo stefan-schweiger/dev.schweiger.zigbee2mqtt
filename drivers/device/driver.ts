@@ -20,10 +20,17 @@ class DeviceDriver extends Zigbee2MqttDeviceDriver {
     // when the devices change set device which have been removed to unavailable (or reverse if they have been found again)
     this.homey.app.on('devices-changed', () => {
       for (const device of this.getDevices() as Zigbee2MqttDevice[]) {
-        if (this.app.getBridgeDevice(device.getData().id)) {
+        const bridgeDevice = this.app.getBridgeDevice(device.getData().id);
+        if (bridgeDevice) {
           const availability = device.getAvailability();
           if (!availability.state && availability.reason === 'device-not-found') {
             device.setAvailable();
+          }
+
+          // Detect rename: compare stored friendly_name with bridge data
+          const storedName = device.getSetting('friendly_name');
+          if (storedName && storedName !== bridgeDevice.settings.friendly_name) {
+            device.onBridgeRenamed(storedName).catch((e: unknown) => device.error('Rename handling failed', e));
           }
         } else {
           device.setUnavailable('device-not-found', 'Device removed or disabled');
