@@ -48,13 +48,22 @@ class Group extends Zigbee2MqttGroup {
       store,
     } = groupInfo;
 
-    await this.setSettings({ ...settings });
-    await this.setStore({ ...store });
-
-    // Infer capabilities from member devices
+    // Infer capabilities from member devices. Members whose bridge data has not arrived yet
+    // contribute nothing, so bail out before touching the store rather than persisting a
+    // half-built group that would strip capabilities.
     const exposes = this.inferExposesFromMembers(store.members);
-    await this.setStoreValue('exposes', exposes);
-    await this.setStoreValue('options', []);
+
+    if (exposes.length === 0) {
+      throw new Error(`Group ${this.getData().id} has no member devices loaded yet`);
+    }
+
+    // Members are published without a definition on a partial publish, which drops their
+    // options. Keep the last known good set so transition support is not silently lost.
+    const inferredOptions = this.inferOptionsFromMembers(store.members);
+    const options = inferredOptions.length ? inferredOptions : (this.getStore().options ?? []);
+
+    await this.setSettings({ ...settings });
+    await this.setStore({ ...store, exposes, options });
 
     // Update members setting with friendly names where available
     const memberNames = store.members
@@ -65,7 +74,7 @@ class Group extends Zigbee2MqttGroup {
       .join(', ');
     await this.setSettings({ members: memberNames });
 
-    await this.applyCapabilities(this.getSetting('device_class') ?? defaultDeviceClass ?? 'light', exposes, []);
+    await this.applyCapabilities(this.getSetting('device_class') ?? defaultDeviceClass ?? 'light', exposes, options);
   }
 
   private inferExposesFromMembers(members: { ieee_address: string; endpoint: number }[]): DeviceInfo['store']['exposes'] {
@@ -76,6 +85,16 @@ class Group extends Zigbee2MqttGroup {
 
     // Deduplicate by lookup_property, keeping first occurrence
     return [...new Map(allExposes.map((e) => [e.lookup_property, e])).values()];
+  }
+
+  private inferOptionsFromMembers(members: { ieee_address: string; endpoint: number }[]): DeviceInfo['store']['options'] {
+    const allOptions = members
+      .map((m) => this.app.getBridgeDevice(m.ieee_address))
+      .filter(Boolean)
+      .flatMap((d) => d!.store.options);
+
+    // Deduplicate by property, keeping first occurrence
+    return [...new Map(allOptions.map((o) => [o.property, o])).values()];
   }
 
   async onBridgeRenamed(oldName: string) {

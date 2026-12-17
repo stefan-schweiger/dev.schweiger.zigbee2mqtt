@@ -30,10 +30,7 @@ type InfoShape = {
   settings: { friendly_name: string };
 };
 
-export abstract class Zigbee2MqttBaseDevice<
-  D extends Driver<Zigbee2MqttApp>,
-  I extends InfoShape,
-> extends Device<Zigbee2MqttApp, D> {
+export abstract class Zigbee2MqttBaseDevice<D extends Driver<Zigbee2MqttApp>, I extends InfoShape> extends Device<Zigbee2MqttApp, D> {
   #unavailabilityReason: UnavailabilityReason | undefined;
 
   get deviceId(): string {
@@ -41,12 +38,12 @@ export abstract class Zigbee2MqttBaseDevice<
   }
 
   getData(): I['data'] {
-    return super.getData();
+    return super.getData() as I['data'];
   }
   getStore(): I['store'] {
     return super.getStore();
   }
-  getSetting(key: string & keyof I['settings'] | 'availability-handling') {
+  getSetting(key: (string & keyof I['settings']) | 'availability-handling') {
     return super.getSetting(key as string);
   }
 
@@ -86,11 +83,26 @@ export abstract class Zigbee2MqttBaseDevice<
 
   protected onCapabilityUpdated(_cap: Capability, _value: any): void {}
 
+  /** Called with every state message, for capabilities which depend on the state instead of the exposes */
+  protected onMqttState(_payload: Record<string, any>): void {}
+
+  /** Capabilities which are added and removed by the device itself and must survive applying the exposes */
+  protected isSelfManagedCapability(_capability: string, _exposes: DeviceInfo['store']['exposes']): boolean {
+    return false;
+  }
+
   protected async applyCapabilities(
     deviceClass: DeviceClass,
     exposes: DeviceInfo['store']['exposes'],
     deviceOptions: { property: string }[],
   ) {
+    // An unsupported or still-interviewing device is published without a definition, which
+    // flattens to empty exposes. Rebuilding from that would strip every capability, so bail
+    // out before touching anything and let the caller retry once real data arrives.
+    if (exposes.length === 0) {
+      throw new Error('No exposes available, device is unsupported or still being interviewed');
+    }
+
     this.setClass(deviceClass);
     const capabilities = findCapabilities(exposes);
 
@@ -154,7 +166,7 @@ export abstract class Zigbee2MqttBaseDevice<
     }
 
     for (const cap of this.getCapabilities()) {
-      if (!capabilities.some((c) => c.capability === cap) && cap !== 'button.repair') {
+      if (!capabilities.some((c) => c.capability === cap) && cap !== 'button.repair' && !this.isSelfManagedCapability(cap, exposes)) {
         await this.removeCapability(cap);
       }
     }
@@ -182,6 +194,8 @@ export abstract class Zigbee2MqttBaseDevice<
           }
         }
       }
+
+      this.onMqttState(payload);
     });
   }
 }

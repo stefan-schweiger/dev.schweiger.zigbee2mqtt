@@ -1,0 +1,11 @@
+{
+  "type": "number",
+  "title": { "en": "People" },
+  "getable": true,
+  "setable": false,
+  "insights": true,
+  "decimals": 0,
+  "min": 0,
+  "uiComponent": "sensor",
+  "icon": "/assets/capabilities/measure_people.svg"
+}

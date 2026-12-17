@@ -25,6 +25,8 @@ export enum Access {
 type Feature = {
   lookup_property: string;
   property: string;
+  name?: string;
+  endpoint?: string;
   type: 'numeric' | 'binary' | 'enum';
   access: number;
   unit?: string;
@@ -161,6 +163,22 @@ const flattenFeatures = (features: RawFeature[], parent?: RawFeature): RawFeatur
   }, []);
 };
 
+/**
+ * Properties of devices with multiple endpoints are suffixed with the endpoint, like "occupancy_1" or "illuminance_2".
+ * Look those up by their plain name. Only the first endpoint is used, since the others would end up in the same capability.
+ */
+const resolveEndpointLookups = (exposes: Feature[]): void => {
+  const used = new Set(exposes.map((e) => e.lookup_property));
+
+  for (const e of exposes) {
+    if (!e.name || !e.endpoint || e.lookup_property !== `${e.name}_${e.endpoint}`) continue;
+    if (capabilities[e.lookup_property] || !capabilities[e.name] || used.has(e.name)) continue;
+
+    e.lookup_property = e.name;
+    used.add(e.name);
+  }
+};
+
 type RawGroup = {
   id: number;
   friendly_name: string;
@@ -218,6 +236,7 @@ export const mapBridgeDevice = (device: RawDevice): DeviceInfo => {
 
   // flatten the structure of exposes to an array
   const exposes: Feature[] = flattenFeatures(device.definition?.exposes ?? []) as Feature[];
+  resolveEndpointLookups(exposes);
 
   // color_mode is not exposed for whatever reason, but it will be supplied if light.color
   if (exposes.some((e) => e.lookup_property.startsWith('light#color.'))) {

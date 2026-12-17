@@ -34,28 +34,44 @@ A [Homey](https://homey.app/) app that integrates [Zigbee2MQTT](https://www.zigb
 
 This app uses a single universal driver that supports any device exposed by Zigbee2MQTT. Device capabilities are mapped dynamically based on the device's `exposes` definition. Supported capability types include:
 
-| Category               | Capabilities                                                                                                                    |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Lights**             | On/off, brightness, color temperature, color (hue/saturation), light mode, effects, transition duration                         |
-| **Switches & Sockets** | On/off (single and multi-endpoint)                                                                                              |
-| **Window Coverings**   | Open/close/stop, position, tilt                                                                                                 |
-| **Locks**              | Lock/unlock, lock state                                                                                                         |
-| **Climate**            | Target temperature, local/device temperature                                                                                    |
-| **Sensors**            | Temperature, humidity, pressure, CO/CO2, illuminance, luminance, battery, power, voltage, current, energy, water flow, distance |
-| **Alarms**             | Contact, motion, presence, occupancy, vibration, tamper, smoke, CO, water leak, rain, battery low                               |
-| **Buttons**            | Action triggers (button press events)                                                                                           |
+| Category               | Capabilities                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Lights**             | On/off, brightness, color temperature, color (hue/saturation), light mode, effects, transition duration                                       |
+| **Switches & Sockets** | On/off (single and multi-endpoint)                                                                                                            |
+| **Window Coverings**   | Open/close/stop, position, tilt                                                                                                               |
+| **Locks**              | Lock/unlock, lock state                                                                                                                       |
+| **Climate**            | Target temperature, local/device temperature                                                                                                  |
+| **Sensors**            | Temperature, humidity, pressure, CO/CO2, illuminance, luminance, battery, power, voltage, current, energy, water flow, distance, people count |
+| **Alarms**             | Contact, motion, presence, occupancy, vibration, tamper, smoke, CO, water leak, rain, battery low                                             |
+| **Buttons**            | Action triggers (button press events)                                                                                                         |
 
 Device classes are automatically detected from the Zigbee2MQTT device description (lights, sensors, sockets, window coverings, locks, buttons, thermostats) and can be manually overridden in the device settings.
+
+### Presence zones (Aqara FP400)
+
+The zones of the FP400 show up as separate occupancy and people count capabilities. They are added, renamed and removed automatically when the zones are changed in Zigbee2MQTT. This requires:
+
+- the external converter of [aqara-fp400-zone-card](https://github.com/bobtekkk/aqara-fp400-zone-card), which is also used to draw the zones
+- the `native_zones` option of the device in Zigbee2MQTT for zones which are calculated by the sensor (software zones work without it)
+
+Flows refer to a zone by its number, so renaming a zone does not break them, but deleting it removes its capabilities.
 
 ## Flow Cards
 
 ### Triggers
 
-| Card                              | Scope  | Description                                                                |
-| --------------------------------- | ------ | -------------------------------------------------------------------------- |
-| **Bridge state changed**          | App    | Fires when the Zigbee2MQTT bridge goes online or offline                   |
-| **Action was triggered**          | Device | Fires when a button/switch action occurs (e.g. single press, double press) |
-| **Endpoint was turned on or off** | Device | Fires when a specific endpoint changes state (for multi-endpoint devices)  |
+| Card                                | Scope  | Description                                                                 |
+| ----------------------------------- | ------ | --------------------------------------------------------------------------- |
+| **Bridge state changed**            | App    | Fires when the Zigbee2MQTT bridge goes online or offline                    |
+| **Action was triggered**            | Device | Fires when a button/switch action occurs (e.g. single press, double press)  |
+| **Endpoint was turned on or off**   | Device | Fires when a specific endpoint changes state (for multi-endpoint devices)   |
+| **A zone became occupied or empty** | Device | Fires when someone enters an empty presence zone or the last person left it |
+
+### Conditions
+
+| Card                         | Scope  | Description                                  |
+| ---------------------------- | ------ | -------------------------------------------- |
+| **A zone is occupied/empty** | Device | Checks whether someone is in a presence zone |
 
 ### Actions
 
@@ -128,8 +144,9 @@ homey app run
 │   ├── model.ts                  # DeviceInfo type, feature flattening, capability/class detection
 │   ├── capabilitiesMap.ts        # Zigbee2MQTT property -> Homey capability translation table
 │   ├── deviceClassesMap.ts       # Device description -> Homey device class mapping
+│   ├── zones.ts                  # Presence zones of sensors like the Aqara FP400
 │   ├── color.ts                  # Color space conversions (RGB, XY, HSV)
-│   ├── flow/                     # Flow card entity classes (triggers + actions)
+│   ├── flow/                     # Flow card entity classes (triggers, conditions + actions)
 │   └── utils/                    # Object flatten/unflatten, range mapping, string formatting
 ├── settings/index.html           # App settings page (MQTT connection config)
 ├── .homeycompose/                # Homey compose source files (merged into app.json)

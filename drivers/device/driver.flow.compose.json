@@ -39,11 +39,84 @@
         {
           "type": "dropdown",
           "name": "val",
-          "title": { "en": "on or off" },
+          "title": {
+            "en": "on or off"
+          },
           "values": [
-            { "id": "on", "title": { "en": "on" } },
-            { "id": "off", "title": { "en": "off" } }
+            {
+              "id": "on",
+              "title": {
+                "en": "on"
+              }
+            },
+            {
+              "id": "off",
+              "title": {
+                "en": "off"
+              }
+            }
           ]
+        }
+      ]
+    },
+    {
+      "id": "zone.occupancy",
+      "title": {
+        "en": "A zone became occupied or empty"
+      },
+      "titleFormatted": {
+        "en": "[[zone]] became [[state]]"
+      },
+      "$filter": "capabilities=alarm_occupancy.native_zone_1|alarm_occupancy.native_zone_2|alarm_occupancy.native_zone_3|alarm_occupancy.native_zone_4|alarm_occupancy.native_zone_5|alarm_occupancy.native_zone_6|alarm_occupancy.native_zone_7|alarm_occupancy.native_zone_8|alarm_occupancy.software_zone_1|alarm_occupancy.software_zone_2|alarm_occupancy.software_zone_3|alarm_occupancy.software_zone_4|alarm_occupancy.software_zone_5|alarm_occupancy.software_zone_6|alarm_occupancy.software_zone_7|alarm_occupancy.software_zone_8",
+      "args": [
+        {
+          "type": "autocomplete",
+          "name": "zone",
+          "placeholder": {
+            "en": "Zone"
+          }
+        },
+        {
+          "type": "dropdown",
+          "name": "state",
+          "title": {
+            "en": "occupied or empty"
+          },
+          "values": [
+            {
+              "id": "occupied",
+              "title": {
+                "en": "occupied"
+              }
+            },
+            {
+              "id": "empty",
+              "title": {
+                "en": "empty"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "zone.occupied",
+      "title": {
+        "en": "A zone is !{{occupied|empty}}"
+      },
+      "titleFormatted": {
+        "en": "[[zone]] is !{{occupied|empty}}"
+      },
+      "$filter": "capabilities=alarm_occupancy.native_zone_1|alarm_occupancy.native_zone_2|alarm_occupancy.native_zone_3|alarm_occupancy.native_zone_4|alarm_occupancy.native_zone_5|alarm_occupancy.native_zone_6|alarm_occupancy.native_zone_7|alarm_occupancy.native_zone_8|alarm_occupancy.software_zone_1|alarm_occupancy.software_zone_2|alarm_occupancy.software_zone_3|alarm_occupancy.software_zone_4|alarm_occupancy.software_zone_5|alarm_occupancy.software_zone_6|alarm_occupancy.software_zone_7|alarm_occupancy.software_zone_8",
+      "args": [
+        {
+          "type": "autocomplete",
+          "name": "zone",
+          "placeholder": {
+            "en": "Zone"
+          }
         }
       ]
     }
@@ -89,10 +162,22 @@
         {
           "type": "dropdown",
           "name": "val",
-          "title": { "en": "on or off" },
+          "title": {
+            "en": "on or off"
+          },
           "values": [
-            { "id": "on", "title": { "en": "on" } },
-            { "id": "off", "title": { "en": "off" } }
+            {
+              "id": "on",
+              "title": {
+                "en": "on"
+              }
+            },
+            {
+              "id": "off",
+              "title": {
+                "en": "off"
+              }
+            }
           ]
         }
       ]

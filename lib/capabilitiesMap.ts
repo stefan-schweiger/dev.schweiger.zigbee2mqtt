@@ -166,12 +166,14 @@ export const capabilities: CapabilityMap = {
   vibration: alarm('alarm_vibration'),
 
   target_distance: measure('measure_distance'),
+  human_count: measure('measure_people'),
 
   tamper: alarm('alarm_tamper'),
   carbon_monoxide: alarm('alarm_co'),
   smoke: alarm('alarm_smoke'),
   water_leak: alarm('alarm_water'),
-  rain: alarm('alarm_water.rain'),
+  rain: alarm('alarm_rain'),
+  rainwater: ['alarm_rain', (v, opts) => v[opts.property] === 'raining'],
   battery_low: alarm('alarm_battery'),
 
   current_device_status: ['alarm_water', (v, opts) => v[opts.property] !== 'normal_state'],

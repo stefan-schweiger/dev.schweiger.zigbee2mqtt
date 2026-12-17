@@ -7,6 +7,8 @@ import {
   BridgeStateTrigger,
   ActionDeviceTrigger,
   OnOffEndpointDeviceTrigger,
+  ZoneOccupancyDeviceTrigger,
+  ZoneOccupiedCondition,
   EffectAction,
   OnOffEndpointAction,
   DimEndpointAction,
@@ -41,6 +43,8 @@ class App extends Zigbee2MqttApp {
     this.registry.trigger(BridgeStateTrigger);
     this.registry.deviceTrigger(ActionDeviceTrigger);
     this.registry.deviceTrigger(OnOffEndpointDeviceTrigger);
+    this.registry.deviceTrigger(ZoneOccupancyDeviceTrigger);
+    this.registry.condition(ZoneOccupiedCondition);
     this.registry.action(EffectAction);
     this.registry.action(OnOffEndpointAction);
     this.registry.action(DimEndpointAction);
@@ -213,7 +217,6 @@ class App extends Zigbee2MqttApp {
   getBridgeGroups(): GroupInfo[] {
     return this.bridgeGroups;
   }
-
 }
 
 module.exports = App;

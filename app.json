@@ -130,6 +130,75 @@
             ]
           }
         ]
+      },
+      {
+        "id": "zone.occupancy",
+        "title": {
+          "en": "A zone became occupied or empty"
+        },
+        "titleFormatted": {
+          "en": "[[zone]] became [[state]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=device&capabilities=alarm_occupancy.native_zone_1|alarm_occupancy.native_zone_2|alarm_occupancy.native_zone_3|alarm_occupancy.native_zone_4|alarm_occupancy.native_zone_5|alarm_occupancy.native_zone_6|alarm_occupancy.native_zone_7|alarm_occupancy.native_zone_8|alarm_occupancy.software_zone_1|alarm_occupancy.software_zone_2|alarm_occupancy.software_zone_3|alarm_occupancy.software_zone_4|alarm_occupancy.software_zone_5|alarm_occupancy.software_zone_6|alarm_occupancy.software_zone_7|alarm_occupancy.software_zone_8"
+          },
+          {
+            "type": "autocomplete",
+            "name": "zone",
+            "placeholder": {
+              "en": "Zone"
+            }
+          },
+          {
+            "type": "dropdown",
+            "name": "state",
+            "title": {
+              "en": "occupied or empty"
+            },
+            "values": [
+              {
+                "id": "occupied",
+                "title": {
+                  "en": "occupied"
+                }
+              },
+              {
+                "id": "empty",
+                "title": {
+                  "en": "empty"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "zone.occupied",
+        "title": {
+          "en": "A zone is !{{occupied|empty}}"
+        },
+        "titleFormatted": {
+          "en": "[[zone]] is !{{occupied|empty}}"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=device&capabilities=alarm_occupancy.native_zone_1|alarm_occupancy.native_zone_2|alarm_occupancy.native_zone_3|alarm_occupancy.native_zone_4|alarm_occupancy.native_zone_5|alarm_occupancy.native_zone_6|alarm_occupancy.native_zone_7|alarm_occupancy.native_zone_8|alarm_occupancy.software_zone_1|alarm_occupancy.software_zone_2|alarm_occupancy.software_zone_3|alarm_occupancy.software_zone_4|alarm_occupancy.software_zone_5|alarm_occupancy.software_zone_6|alarm_occupancy.software_zone_7|alarm_occupancy.software_zone_8"
+          },
+          {
+            "type": "autocomplete",
+            "name": "zone",
+            "placeholder": {
+              "en": "Zone"
+            }
+          }
+        ]
       }
     ],
     "actions": [
@@ -1030,6 +1099,19 @@
           }
         }
       ]
+    },
+    "measure_people": {
+      "type": "number",
+      "title": {
+        "en": "People"
+      },
+      "getable": true,
+      "setable": false,
+      "insights": true,
+      "decimals": 0,
+      "min": 0,
+      "uiComponent": "sensor",
+      "icon": "/assets/capabilities/measure_people.svg"
     },
     "trigger_action": {
       "type": "string",
